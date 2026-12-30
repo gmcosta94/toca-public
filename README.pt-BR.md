@@ -45,7 +45,24 @@ No claude.ai há também um e-mail opcional de manhã, com o que está atrasado,
 
 A linha visual se chama "Cal e musgo": um só verde-musgo para toda ação, terracota só para o que é de hoje, granada para o que atrasou. A marca é uma porta em arco, que também é a boca de uma toca, com um ponto terracota dentro.
 
-## Rodar
+## Ter o seu
+
+Para usar de verdade, com os seus dados guardados na sua conta do Claude, cole este pedido no [Claude Code](https://claude.com/claude-code). A sua conta precisa ter artefatos.
+
+```text
+Quero a minha própria cópia do app Toca, vazia.
+
+1. Baixe https://raw.githubusercontent.com/gmcosta94/toca-public/main/app/index.html e leia o arquivo inteiro.
+2. Apague só as duas linhas que carregam casa.js e demo.js. Elas são a demonstração.
+3. Crie com esse arquivo um artefato novo, privado, com o título Toca.
+4. Declare no artefato as capacidades que o app usa: {"db": {}, "user": {"scopes": ["profile"]}}
+   O banco guarda as tarefas, as compras e os lembretes. O perfil mostra quem fez cada coisa.
+5. Me passe o link.
+```
+
+O app abre zerado, e só você o vê. Para dividir com quem mora com você, compartilhe o artefato com a pessoa e dê a ela acesso de edição.
+
+## Só experimentar
 
 ```bash
 python3 -m http.server 8000 --directory app

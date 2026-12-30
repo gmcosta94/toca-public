@@ -45,7 +45,24 @@ On claude.ai there is also an optional morning email with what is overdue, due t
 
 The visual line is called "Whitewash and moss": one moss green for every action, terracotta only for what is due today, garnet for overdue. The mark is an arched doorway, also the mouth of a burrow, with a terracotta dot inside.
 
-## Run it
+## Get your own
+
+To use it for real, with your data kept in your Claude account, paste this request into [Claude Code](https://claude.com/claude-code). Your account needs artifacts. The app is in Portuguese.
+
+```text
+I want my own empty copy of the Toca app.
+
+1. Download https://raw.githubusercontent.com/gmcosta94/toca-public/main/app/index.html and read the whole file.
+2. Delete only the two lines that load casa.js and demo.js. They are the demo.
+3. Create a new private artifact from that file, titled Toca.
+4. Declare the capabilities the app uses on the artifact: {"db": {}, "user": {"scopes": ["profile"]}}
+   The database keeps the chores, the shopping and the reminders. The profile shows who did each thing.
+5. Give me the link.
+```
+
+The app opens empty, and only you can see it. To share it with whoever lives with you, share the artifact with them and give them edit access.
+
+## Just try it
 
 ```bash
 python3 -m http.server 8000 --directory app
