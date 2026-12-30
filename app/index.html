@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="casa.js"></script>
+<script src="demo.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toca</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one narrow column under a sticky three-tab bar. Tasks are cards with a cycle meter and a Registrar strip;
+   the shopping list is an inventory grouped by where things are kept, with a market mode; reminders are cards. */
+:root {
+  --bg: #F1F2EE;
+  --surface: #FFFFFF;
+  --ink: #1F2420;
+  --muted: #5E6760;
+  --line: #E3E5DF;
+  --accent: #2E5E48;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E4EEE7;
+  --late: #8E2F3C;
+  --late-bg: #F6E4E6;
+  --today: #7A3517;
+  --today-bg: #F8E6DC;
+  --hot: #C4623A;
+  --soon: #4A524C;
+  --soon-bg: #ECEEE9;
+  --meter: #A8CBB0;
+  --seg: #E6E8E2;
+  --shadow: 0 10px 40px rgba(31, 36, 32, .16);
+  --font-display: "Gabarito", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121614; --surface: #1B201D; --ink: #E6EAE6; --muted: #9AA59E; --line: #2C3430;
+    --accent: #7FC1A0; --accent-ink: #0C1A13; --accent-soft: #1F3529;
+    --late: #F0939F; --late-bg: #3A1D22; --today: #F2A57F; --today-bg: #3A2418; --hot: #E07F55;
+    --soon: #B9C2BC; --soon-bg: #262D29; --meter: #4E7A61; --seg: #262D29; --shadow: 0 10px 40px rgba(0,0,0,.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1B201D; --ink: #E6EAE6; --muted: #9AA59E; --line: #2C3430;
+  --accent: #7FC1A0; --accent-ink: #0C1A13; --accent-soft: #1F3529;
+  --late: #F0939F; --late-bg: #3A1D22; --today: #F2A57F; --today-bg: #3A2418; --hot: #E07F55;
+  --soon: #B9C2BC; --soon-bg: #262D29; --meter: #4E7A61; --seg: #262D29; --shadow: 0 10px 40px rgba(0,0,0,.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased; overflow-x: clip;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app {
+  max-width: 720px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 18px calc(150px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 18px;
+}
+
+/* App bar + tabs */
+.main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.side { display: contents; }
+.appbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: -.4px; color: var(--ink); margin: 0; display: flex; align-items: center; gap: 9px; line-height: 1; }
+.mark { width: 30px; height: 30px; flex: none; }
+.date { color: var(--muted); font-size: 14px; }
+.tabs-wrap {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 4px max(8px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+}
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 560px; margin: 0 auto; }
+.tab {
+  border: 0; background: transparent; border-radius: 10px; padding: 6px 4px; min-height: 56px; position: relative;
+  font-weight: 500; font-size: 12px; line-height: 1.2; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center;
+}
+.tab .ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tab[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+.tab .badge { position: absolute; top: 4px; left: calc(50% + 8px); }
+.badge { font-size: 11px; font-weight: 600; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--soon-bg); color: var(--soon); font-variant-numeric: tabular-nums; }
+.badge.alert { background: var(--today-bg); color: var(--today); }
+
+.panel { display: flex; flex-direction: column; gap: 18px; }
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.panel-head h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 6vw, 40px); letter-spacing: -.6px; line-height: 1.05; margin: 0; text-wrap: balance; }
+.summary { margin: 6px 0 0; color: var(--muted); font-size: 15px; max-width: 60ch; }
+.summary b { color: var(--ink); font-weight: 600; }
+.summary .n-late { color: var(--late); }
+.summary .n-today { color: var(--today); }
+.panel-head > div:first-child { flex: 1 1 300px; min-width: 0; }
+#taskSummary { max-width: none; }
+.hero { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; background: var(--today-bg); color: var(--today); border-radius: 18px; padding: 16px 20px; }
+.hero.is-late { background: var(--late-bg); color: var(--late); }
+.hero.is-calm { background: var(--accent-soft); color: var(--accent); }
+.hero-n { font-family: var(--font-display); font-weight: 700; font-size: 28px; letter-spacing: -.5px; line-height: 1.05; }
+.hero-rest { font-size: 15px; }
+.hero-rest b { font-weight: 600; }
+
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 10px;
+  padding: 8px 14px; min-height: 40px; font-weight: 600; font-size: 14px; white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--accent); padding-inline: 6px; }
+.btn-danger { color: var(--late); }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* Controls */
+.controls { display: flex; flex-direction: column; gap: 10px; }
+.seg { display: inline-flex; background: var(--seg); border-radius: 10px; padding: 3px; gap: 2px; align-self: flex-start; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid transparent; background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+
+.status { padding: 14px 16px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
+
+/* Sections */
+.section { display: flex; flex-direction: column; gap: 6px; }
+.section h2 {
+  font-family: var(--font-body); font-weight: 600; font-size: 17px;
+  color: var(--ink); margin: 0; display: flex; gap: 8px; align-items: baseline;
+}
+.section h2 .count { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 400; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+
+/* Task card */
+.task { background: var(--surface); border-radius: 16px; overflow: hidden; }
+.task-main { padding: 12px 14px 10px; }
+.task-toggle { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-width: 0; width: 100%; border-radius: 6px; }
+.task-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.task-name { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.task-meta { font-size: 13px; color: var(--muted); display: flex; gap: 6px 8px; flex-wrap: wrap; align-items: center; }
+.task-meta .dot { opacity: .5; }
+.pill { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--soon-bg); color: var(--soon); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pill.late { background: var(--late-bg); color: var(--late); }
+.pill.today { background: var(--today-bg); color: var(--today); }
+.pill.soon { background: var(--soon-bg); color: var(--soon); }
+.pill.new { background: transparent; border: 1px dashed var(--muted); color: var(--muted); }
+.due-date { font-variant-numeric: tabular-nums; }
+.done-btn { min-width: 92px; }
+.done-btn.is-done { background: var(--accent-soft); color: var(--accent); border-color: transparent; opacity: 1; }
+
+.register { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 14px 14px; }
+.register .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.register .pick { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; width: 100%; }
+.register .pick input { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 8px; font-size: 16px; }
+
+.meter { height: 4px; margin: 0 14px 12px; background: var(--soon-bg); border-radius: 2px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--meter); border-radius: 2px; }
+.meter.late span { background: var(--late); }
+.meter.today span { background: var(--hot); }
+.meter.soon span { background: var(--meter); }
+
+.task-detail { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--line); }
+.detail-label { font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.notes { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.history li { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.history .who { color: var(--muted); }
+.history button { font-size: 12px; padding: 2px 6px; min-height: 0; }
+.detail-actions { display: flex; gap: 8px; }
+
+.empty { padding: 28px 18px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; }
+.empty p { margin: 0 0 12px; }
+.empty p:last-child { margin: 0; }
+
+/* Shopping */
+.search { display: flex; gap: 8px; }
+.search input { flex: 1; min-width: 0; border: 1px solid transparent; background: var(--surface); border-radius: 12px; padding: 10px 14px; font-size: 16px; }
+.sec-toggle { all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; border-radius: 6px; padding: 4px 2px; }
+.sec-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sec-toggle h2 { pointer-events: none; }
+.sec-meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sec-meta .chev { display: inline-block; margin-left: 6px; transition: transform .15s; }
+.sec-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.items { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 16px; overflow: hidden; }
+.item { display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; min-height: 40px; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; }
+.item.is-need { background: var(--accent-soft); }
+.item.is-need .item-name { font-weight: 600; }
+.check {
+  width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--muted) 45%, var(--surface)); background: transparent;
+  display: grid; place-items: center; color: transparent; font-size: 12px; font-weight: 700; padding: 0;
+}
+.check[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.item-name { all: unset; cursor: pointer; flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding-block: 6px; font-size: 14px; line-height: 1.3; border-radius: 6px; overflow-wrap: anywhere; }
+.item-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.item-name small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.stepper { display: flex; align-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; flex: none; }
+.stepper button { border: 0; background: transparent; width: 30px; height: 30px; border-radius: 50%; font-size: 17px; font-weight: 600; color: var(--accent); padding: 0; }
+.edit-btn { flex: none; border: 0; background: transparent; color: var(--muted); width: 32px; height: 32px; border-radius: 8px; padding: 0; font-size: 15px; }
+.edit-btn:hover { color: var(--accent); background: var(--surface); }
+.stepper span { min-width: 22px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.add-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; padding: 12px 14px; background: var(--surface); border: 1px dashed var(--accent); border-radius: 14px; }
+
+.market-row { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%; padding: 2px 10px 2px 12px; min-height: 42px; }
+.market-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.market-row .item-name { pointer-events: none; }
+.market-row .qty { flex: none; min-width: 48px; text-align: center; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.market-row .qty small { font-weight: 600; font-size: 11px; }
+.item.in-cart .item-name { text-decoration: line-through; color: var(--muted); }
+.item.in-cart .qty { background: transparent; color: var(--muted); }
+.item.market { padding: 0; }
+
+.shopbar {
+  position: sticky; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 4;
+  display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: var(--surface); border-radius: 16px; padding: 10px 12px; box-shadow: var(--shadow);
+}
+.shopbar .info { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.shopbar .acts { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.foot-actions { display: flex; justify-content: flex-end; }
+.head-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Category manager */
+.cat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cat-row { border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.cat-main { display: flex; gap: 6px; align-items: center; }
+.cat-main input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 16px; }
+.cat-count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.icon-btn { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; width: 36px; height: 36px; padding: 0; font-weight: 700; color: var(--accent); }
+.icon-btn.btn-danger { color: var(--late); }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+.cat-del { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 14px; padding: 4px 2px 2px; }
+.cat-del select { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 6px 8px; font-size: 16px; max-width: 100%; }
+.cat-add { display: flex; gap: 8px; }
+.cat-add input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 11px; font-size: 16px; }
+@media (max-width: 420px) { .cat-count { display: none; } }
+
+/* Reminders */
+.quick { display: flex; gap: 8px; }
+.quick input { flex: 1; min-width: 0; border: 1px solid transparent; background: var(--surface); border-radius: 12px; padding: 10px 14px; font-size: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.card { background: var(--surface); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card.is-done { opacity: .75; }
+.card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.card-title { font-size: 16px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.card.is-done .card-title { text-decoration: line-through; }
+.card-notes { margin: 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.card-who { font-size: 12px; color: var(--muted); }
+.card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; flex-wrap: wrap; padding-top: 4px; }
+.card-acts { display: flex; gap: 6px; margin-left: auto; }
+
+/* Sheets */
+.overlay { position: fixed; inset: 0; background: rgba(8, 20, 19, .45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 640px) { .overlay { align-items: center; } }
+.sheet {
+  background: var(--surface); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+  border-radius: 18px 18px 0 0; box-shadow: var(--shadow); margin: 0;
+  padding: 20px max(18px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 16px;
+}
+@media (min-width: 640px) { .sheet { border-radius: 18px; } }
+.sheet h2 { font-family: var(--font-display); font-size: 22px; margin: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label, .field > .lbl { font-size: 13px; font-weight: 600; color: var(--muted); }
+.field input, .field select, .field textarea {
+  border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 11px; width: 100%; font-size: 16px;
+}
+.field textarea { min-height: 70px; resize: vertical; }
+.check-field { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.check-field input { width: 20px; height: 20px; accent-color: var(--accent); }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row input[type="number"] { width: 80px; }
+.row select { width: auto; }
+.modes { display: flex; flex-direction: column; gap: 6px; }
+.mode-opt { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.mode-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.mode-opt input { margin-top: 3px; accent-color: var(--accent); }
+.mode-opt b { display: block; font-weight: 600; }
+.mode-opt span { font-size: 13px; color: var(--muted); }
+.sheet-actions { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.sheet-actions .right { display: flex; gap: 8px; margin-left: auto; }
+.form-error { color: var(--late); font-size: 13px; margin: 0; }
+
+/* Toast */
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(140px + env(safe-area-inset-bottom, 0px)); z-index: 30;
+  background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 12px 10px 16px;
+  display: flex; gap: 12px; align-items: center; box-shadow: var(--shadow);
+  width: max-content; max-width: calc(100% - 32px); font-size: 14px;
+}
+.toast button { background: transparent; border: 0; color: var(--bg); font-weight: 700; text-decoration: underline; padding: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: rise .18s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+}
+
+/* Shopping aside: a running "Para comprar" list beside the inventory on wide screens */
+.shop-aside {
+  display: none; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 72px);
+  max-height: calc(100vh - 96px); overflow-y: auto; flex-direction: column; gap: 10px;
+  background: var(--surface); border-radius: 16px; padding: 16px;
+}
+.aside-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.aside-head h2 { font-family: var(--font-display); font-size: 18px; margin: 0; }
+.aside-cat { font-size: 13px; color: var(--muted); margin: 10px 0 2px; font-weight: 600; }
+.aside-list { list-style: none; margin: 0; padding: 0; }
+.aside-list li { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 2px 0; border-top: 1px solid var(--line); }
+.aside-list li:first-child { border-top: 0; }
+.aside-list .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.aside-qty { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.aside-list button { flex: none; border: 0; background: transparent; color: var(--muted); width: 28px; height: 28px; border-radius: 6px; padding: 0; font-size: 17px; }
+.aside-list button:hover { color: var(--late); background: var(--late-bg); }
+.aside-acts { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
+
+/* Tablet and desktop: wider canvas, lists flow into columns */
+@media (min-width: 900px) {
+  .app { max-width: 1320px; padding-block: 0 96px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 36px; align-items: start; }
+  .side {
+    display: flex; flex-direction: column; gap: 26px; position: sticky; top: 0; height: 100vh; box-sizing: border-box;
+    padding: calc(28px + env(safe-area-inset-top, 0px)) 16px 28px 0; border-right: 1px solid var(--line);
+  }
+  .main { padding-top: 32px; }
+  .appbar { flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 8px; }
+  .brand { font-size: 27px; }
+  .mark { width: 34px; height: 34px; }
+  .tabs-wrap { position: static; background: transparent; border: 0; padding: 0; }
+  .tabs { display: flex; flex-direction: column; gap: 2px; max-width: none; margin: 0; }
+  .tab { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 42px; padding: 8px 10px; font-size: 15px; color: var(--ink); font-weight: 500; }
+  .tab .ico { width: 19px; height: 19px; color: var(--muted); }
+  .tab:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+  .tab[aria-selected="true"] { background: var(--surface); color: var(--ink); font-weight: 600; }
+  .tab[aria-selected="true"] .ico { color: var(--accent); }
+  .tab .badge { position: static; margin-left: auto; }
+  .shopbar { bottom: 16px; }
+  .toast { bottom: 28px; }
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; gap: 10px; }
+  .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .item, .item:first-child { border-top: 1px solid var(--line); border-left: 1px solid var(--line); margin: -1px 0 0 -1px; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .shopbar { width: min(100%, 680px); margin-left: auto; }
+}
+@media (min-width: 1100px) {
+  .shop-layout.with-aside { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+  .shop-layout.with-aside .shop-aside { display: flex; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="side">
+  <header class="appbar">
+    <p class="brand"><svg class="mark" viewBox="0 0 72 72" aria-hidden="true"><rect width="72" height="72" rx="20" fill="var(--accent)"></rect><path d="M18 58 V36 a18 18 0 0 1 36 0 V58 Z" fill="var(--bg)"></path><circle cx="36" cy="44" r="7" fill="var(--hot)"></circle></svg>toca</p>
+    <span class="date" id="todayLine"></span>
+  </header>
+
+  <div class="tabs-wrap">
+    <nav class="tabs" role="tablist" aria-label="Seções">
+      <button type="button" class="tab" role="tab" id="tab-tarefas" data-tab="tarefas" aria-controls="panel-tarefas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><path d="M8 12l3 3 5-6"></path></svg><span class="tab-label">Tarefas</span> <span class="badge" id="badge-tarefas" hidden></span></button>
+      <button type="button" class="tab" role="tab" id="tab-compras" data-tab="compras" aria-controls="panel-compras"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.4a2 2 0 0 0 2-1.5L21 8H6.2"></path><circle cx="10" cy="20" r="1"></circle><circle cx="17" cy="20" r="1"></circle></svg><span class="tab-label">Compras</span> <span class="badge" id="badge-compras" hidden></span></button>
+      <button type="button" class="tab" role="tab" id="tab-lembretes" data-tab="lembretes" aria-controls="panel-lembretes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10.3 20a2 2 0 0 0 3.4 0"></path></svg><span class="tab-label">Lembretes</span> <span class="badge" id="badge-lembretes" hidden></span></button>
+    </nav>
+  </div>
+ </div>
+ <main class="main">
+
+  <div class="status" id="status" hidden></div>
+
+  <!-- Tarefas Domésticas -->
+  <section class="panel" id="panel-tarefas" role="tabpanel" aria-labelledby="tab-tarefas">
+    <div class="panel-head">
+      <div>
+        <h1>Tarefas</h1>
+        <div class="summary" id="taskSummary">Carregando as tarefas…</div>
+      </div>
+      <button class="btn btn-primary" id="newTaskBtn" type="button">+ Nova tarefa</button>
+    </div>
+    <div class="controls">
+      <div class="seg" id="taskView" role="group" aria-label="Organizar por">
+        <button type="button" data-view="date" aria-pressed="true">Por data</button>
+        <button type="button" data-view="group" aria-pressed="false">Por grupo</button>
+      </div>
+      <div class="chips" id="taskChips" role="group" aria-label="Filtrar por grupo"></div>
+    </div>
+    <div id="taskList"></div>
+  </section>
+
+  <!-- Lista de Compras -->
+  <section class="panel" id="panel-compras" role="tabpanel" aria-labelledby="tab-compras" hidden>
+    <div class="panel-head">
+      <div>
+        <h1>Compras</h1>
+        <p class="summary" id="shopSummary">Carregando a lista…</p>
+      </div>
+      <div class="head-acts">
+        <button class="btn" id="manageCatsBtn" type="button">Categorias</button>
+        <button class="btn" id="newItemBtn" type="button">+ Novo item</button>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="shopMode" role="group" aria-label="Modo da lista">
+        <button type="button" data-mode="build" aria-pressed="true">Montar lista</button>
+        <button type="button" data-mode="market" aria-pressed="false" id="marketBtn">Ir ao mercado</button>
+      </div>
+      <div class="search" id="shopSearchWrap">
+        <input type="search" id="shopSearch" placeholder="Buscar ou adicionar item" autocomplete="off" aria-label="Buscar item">
+      </div>
+      <p class="hint" id="buildHint">Toque em um item para marcar que precisa comprar e toque de novo para desmarcar. O ✎ edita o item.</p>
+      <div class="chips" id="catChips" role="group" aria-label="Filtrar por categoria" hidden></div>
+    </div>
+    <div class="shop-layout" id="shopLayout">
+      <div id="shopList"></div>
+      <aside class="shop-aside" id="shopAside" aria-label="Para comprar"></aside>
+    </div>
+    <div class="shopbar" id="shopBar" hidden>
+      <span class="info" id="cartInfo"></span>
+      <div class="acts">
+        <button type="button" class="btn" id="copyListBtn">Copiar lista</button>
+        <button type="button" class="btn btn-primary" id="finishBtn">Finalizar compra</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Lembretes -->
+  <section class="panel" id="panel-lembretes" role="tabpanel" aria-labelledby="tab-lembretes" hidden>
+    <div class="panel-head">
+      <div>
+        <h1>Lembretes</h1>
+        <p class="summary" id="remSummary">Carregando os lembretes…</p>
+      </div>
+    </div>
+    <form class="quick" id="quickRem" autocomplete="off">
+      <input type="text" id="quickRemInput" maxlength="120" placeholder="Ex.: Agendar dedetização" aria-label="Novo lembrete">
+      <button type="submit" class="btn btn-primary">Adicionar</button>
+    </form>
+    <div class="seg" id="remFilter" role="group" aria-label="Mostrar">
+      <button type="button" data-rf="open" aria-pressed="true">Abertos</button>
+      <button type="button" data-rf="done" aria-pressed="false">Concluídos</button>
+    </div>
+    <div id="remList"></div>
+  </section>
+ </main>
+</div>
+
+<!-- Task editor -->
+<div class="overlay" id="taskSheet" hidden>
+  <form class="sheet" id="editor" novalidate>
+    <h2 id="editorTitle">Nova tarefa</h2>
+    <div class="field">
+      <label for="f-name">Tarefa</label>
+      <input id="f-name" type="text" required maxlength="80" placeholder="Ex.: Lavar roupa de cama">
+    </div>
+    <div class="field">
+      <label for="f-group">Grupo</label>
+      <input id="f-group" type="text" list="groupList" maxlength="40" placeholder="Ex.: Roupas, Cachorro, Limpeza">
+      <datalist id="groupList"></datalist>
+    </div>
+    <div class="field">
+      <span class="lbl">Repetição</span>
+      <div class="modes">
+        <label class="mode-opt">
+          <input type="radio" name="mode" value="interval" id="m-interval" checked>
+          <div><b>A partir da última vez</b><span>Se fizer antes ou depois, a contagem recomeça da data em que foi feita.</span>
+            <div class="row" style="margin-top:8px">
+              <span>A cada</span>
+              <input id="f-every" type="number" min="1" max="365" value="7" aria-label="Quantidade">
+              <select id="f-unit" aria-label="Unidade">
+                <option value="dias">dias</option>
+                <option value="semanas">semanas</option>
+                <option value="meses">meses</option>
+                <option value="anos">anos</option>
+              </select>
+            </div>
+          </div>
+        </label>
+        <label class="mode-opt">
+          <input type="radio" name="mode" value="monthday" id="m-monthday">
+          <div><b>Dia fixo do mês</b><span>Sempre no mesmo dia, mesmo que você faça um pouco antes ou depois.</span>
+            <div class="row" style="margin-top:8px">
+              <span>Dia</span>
+              <input id="f-day" type="number" min="1" max="31" value="1" aria-label="Dia do mês">
+              <span>a cada</span>
+              <input id="f-everyM" type="number" min="1" max="24" value="1" aria-label="Meses">
+              <span>mês(es)</span>
+            </div>
+          </div>
+        </label>
+        <label class="mode-opt">
+          <input type="radio" name="mode" value="weekday" id="m-weekday">
+          <div><b>Dia fixo da semana</b><span>Sempre no mesmo dia da semana.</span>
+            <div class="row" style="margin-top:8px">
+              <select id="f-weekday" aria-label="Dia da semana">
+                <option value="1">segunda</option><option value="2">terça</option><option value="3">quarta</option>
+                <option value="4">quinta</option><option value="5">sexta</option><option value="6">sábado</option><option value="0">domingo</option>
+              </select>
+              <span>a cada</span>
+              <input id="f-everyW" type="number" min="1" max="12" value="1" aria-label="Semanas">
+              <span>semana(s)</span>
+            </div>
+          </div>
+        </label>
+      </div>
+    </div>
+    <div class="field" id="lastDoneField">
+      <label for="f-last">Última vez que foi feita</label>
+      <input id="f-last" type="date">
+      <p class="hint">Deixe em branco se não lembrar. A tarefa fica em "Sem registro" até a primeira vez.</p>
+    </div>
+    <div class="field">
+      <label for="f-notes">Observações</label>
+      <textarea id="f-notes" maxlength="500" placeholder="Ex.: marca do remédio, dose, onde fica o produto"></textarea>
+    </div>
+    <p class="form-error" id="formError" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn btn-danger" id="deleteBtn" hidden>Excluir</button>
+      <div class="right">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="saveBtn">Salvar</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Item editor -->
+<div class="overlay" id="itemSheet" hidden>
+  <form class="sheet" id="itemForm" novalidate>
+    <h2 id="itemTitle">Novo item</h2>
+    <div class="field">
+      <label for="i-name">Item</label>
+      <input id="i-name" type="text" required maxlength="60" placeholder="Ex.: Azeite">
+    </div>
+    <div class="field">
+      <label for="i-section">Onde fica guardado</label>
+      <select id="i-section"></select>
+    </div>
+    <div class="field">
+      <label for="i-note">Observação</label>
+      <input id="i-note" type="text" maxlength="80" placeholder="Ex.: marca, tamanho, 1 kg">
+    </div>
+    <label class="check-field" id="i-needWrap"><input type="checkbox" id="i-need" checked> Marcar para comprar</label>
+    <p class="form-error" id="itemError" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn btn-danger" id="deleteItemBtn" hidden>Excluir</button>
+      <div class="right">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="saveItemBtn">Salvar</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Reminder editor -->
+<div class="overlay" id="remSheet" hidden>
+  <form class="sheet" id="remForm" novalidate>
+    <h2 id="remTitle">Novo lembrete</h2>
+    <div class="field">
+      <label for="r-title">Lembrete</label>
+      <input id="r-title" type="text" required maxlength="120" placeholder="Ex.: Marcar faxina">
+    </div>
+    <div class="field">
+      <label for="r-notes">Detalhes</label>
+      <textarea id="r-notes" maxlength="1000" placeholder="Ex.: telefone da empresa, orçamento, o que combinar"></textarea>
+    </div>
+    <div class="field">
+      <label for="r-due">Prazo</label>
+      <input id="r-due" type="date">
+      <p class="hint">Opcional. Lembretes com prazo vencido ou para hoje entram no e-mail das 9h.</p>
+    </div>
+    <p class="form-error" id="remError" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn btn-danger" id="deleteRemBtn" hidden>Excluir</button>
+      <div class="right">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="saveRemBtn">Salvar</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Category manager -->
+<div class="overlay" id="catSheet" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="catTitle">
+    <h2 id="catTitle">Categorias</h2>
+    <p class="hint">Toque no nome para renomear. As setas mudam a ordem em que as categorias aparecem nas listas.</p>
+    <ul class="cat-list" id="catList"></ul>
+    <form class="cat-add" id="catAdd" autocomplete="off">
+      <input type="text" id="c-new" maxlength="40" placeholder="Nova categoria, ex.: Bebidas" aria-label="Nome da nova categoria">
+      <button type="submit" class="btn btn-primary">Adicionar</button>
+    </form>
+    <p class="form-error" id="catError" hidden></p>
+    <div class="sheet-actions"><div class="right"><button type="button" class="btn" data-close>Fechar</button></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status"><span id="toastText"></span><button type="button" id="toastUndo" hidden>Desfazer</button></div>
+
+<script>
+(() => {
+  // ---------- Dates (YYYY-MM-DD strings; math in UTC to avoid DST) ----------
+  const WD = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+  const WD_S = ['dom','seg','ter','qua','qui','sex','sáb'];
+  const MONTHS = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const pad = n => String(n).padStart(2, '0');
+  const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+  const parse = iso => { const [y,m,d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m-1, d)); };
+  const fmt = dt => dt.toISOString().slice(0, 10);
+  const addDays = (iso, n) => { const d = parse(iso); d.setUTCDate(d.getUTCDate() + n); return fmt(d); };
+  const dim = (y, m0) => new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
+  const dayOf = (y, m0, D) => { const ty = y + Math.floor(m0 / 12), tm = ((m0 % 12) + 12) % 12; return fmt(new Date(Date.UTC(ty, tm, Math.min(D, dim(ty, tm))))); };
+  const addMonths = (iso, n) => { const d = parse(iso); return dayOf(d.getUTCFullYear(), d.getUTCMonth() + n, d.getUTCDate()); };
+  const diff = (a, b) => Math.round((parse(b) - parse(a)) / 86400000); // b minus a, in days
+  const short = iso => { const d = parse(iso); return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth()+1)} (${WD_S[d.getUTCDay()]})`; };
+  const longDate = iso => { const d = parse(iso); return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth()+1)}/${d.getUTCFullYear()} (${WD_S[d.getUTCDay()]})`; };
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  function nextDue(t) {
+    if (!t.lastDone) return null;
+    const n = Math.max(1, parseInt(t.every, 10) || 1);
+    if (t.mode === 'monthday') {
+      const D = Math.min(31, Math.max(1, parseInt(t.day, 10) || 1));
+      const d = parse(t.lastDone), y = d.getUTCFullYear(), m = d.getUTCMonth();
+      let best = null, bestM = 0;
+      for (const k of [-1, 0, 1]) {
+        const c = dayOf(y, m + k, D);
+        if (best === null || Math.abs(diff(t.lastDone, c)) < Math.abs(diff(t.lastDone, best))) { best = c; bestM = m + k; }
+      }
+      return dayOf(y, bestM + n, D);
+    }
+    if (t.mode === 'weekday') {
+      const W = parseInt(t.weekday, 10) || 0;
+      let delta = (W - parse(t.lastDone).getUTCDay() + 7) % 7;
+      if (delta > 3) delta -= 7;
+      return addDays(addDays(t.lastDone, delta), 7 * n);
+    }
+    if (t.unit === 'semanas') return addDays(t.lastDone, 7 * n);
+    if (t.unit === 'meses') return addMonths(t.lastDone, n);
+    if (t.unit === 'anos') return addMonths(t.lastDone, 12 * n);
+    return addDays(t.lastDone, n);
+  }
+
+  function periodText(t) {
+    const n = Math.max(1, parseInt(t.every, 10) || 1);
+    if (t.mode === 'monthday') return n === 1 ? `Todo dia ${t.day}` : `Dia ${t.day}, a cada ${n} meses`;
+    if (t.mode === 'weekday') {
+      const w = parseInt(t.weekday, 10) || 0, name = WD[w];
+      return n === 1 ? `${(w === 0 || w === 6) ? 'Todo' : 'Toda'} ${name}` : `${cap(name)}, a cada ${n} semanas`;
+    }
+    if (t.unit === 'semanas') return n === 1 ? 'Toda semana' : `A cada ${n} semanas`;
+    if (t.unit === 'meses') return n === 1 ? 'Todo mês' : `A cada ${n} meses`;
+    if (t.unit === 'anos') return n === 1 ? 'Todo ano' : `A cada ${n} anos`;
+    return n === 1 ? 'Todo dia' : `A cada ${n} dias`;
+  }
+
+  function info(t, today) {
+    const due = nextDue(t);
+    if (!due) return { due: null, d: null, kind: 'new', pill: 'Sem registro', frac: 0 };
+    const d = diff(today, due);
+    let kind = 'later', pill = `Em ${d} dias`;
+    if (d < 0) { kind = 'late'; pill = `Atrasada ${-d} ${-d === 1 ? 'dia' : 'dias'}`; }
+    else if (d === 0) { kind = 'today'; pill = 'Hoje'; }
+    else if (d === 1) { kind = 'soon'; pill = 'Amanhã'; }
+    else if (d <= 7) { kind = 'soon'; }
+    const span = Math.max(1, diff(t.lastDone, due));
+    const frac = Math.min(1, Math.max(0, diff(t.lastDone, today) / span));
+    return { due, d, kind, pill, frac };
+  }
+  const rel = d => d === 0 ? 'hoje' : d === -1 ? 'ontem' : d < 0 ? `há ${-d} dias` : d === 1 ? 'amanhã' : `em ${d} dias`;
+
+  // ---------- Shopping sections (by where things are kept) ----------
+  // Categories live in the "categories" collection; these defaults apply only while it is empty.
+  const DEFAULT_SECTIONS = [
+    ['despensa', 'Despensa'], ['feira', 'Hortifruti'], ['geladeira', 'Geladeira'], ['congelados', 'Congelados'],
+    ['limpeza', 'Material de limpeza'], ['higiene', 'Higiene pessoal'], ['outros', 'Outros'],
+  ].map(([id, label], order) => ({ id, label, order }));
+  const NONE = { id: '_none', label: 'Sem categoria', order: 9999 };
+  let SECS = DEFAULT_SECTIONS, SEC_IDS = new Set(SECS.map(s => s.id));
+  function refreshSecs() {
+    const src = state.cats.length ? state.cats : DEFAULT_SECTIONS;
+    SECS = src.map(c => ({ id: c.id, label: String(c.label || c.id), order: Number(c.order) || 0 }))
+      .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'pt-BR'));
+    SEC_IDS = new Set(SECS.map(c => c.id));
+  }
+  const secOf = it => SEC_IDS.has(it.section) ? it.section : '_none';
+  const sectionsFor = items => items.some(i => secOf(i) === '_none') ? [...SECS, NONE] : SECS;
+  const secLabel = id => (SECS.find(c => c.id === id) || NONE).label;
+
+  // ---------- State ----------
+  const TABS = ['tarefas', 'compras', 'lembretes'];
+  const state = {
+    db: null, user: null, me: null, canWrite: true,
+    loaded: { tasks: false, shop: false, rems: false, cats: false },
+    tasks: [], shop: [], rems: [], cats: [],
+    tab: 'tarefas', view: 'date', filter: '', open: new Set(), busy: new Set(), picking: new Set(),
+    shopMode: 'build', shopQuery: '', catFilter: { build: [], market: [] }, catDeleting: null, collapsed: new Set(), qty: {},
+    remFilter: 'open',
+  };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('ced.' + k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('ced.' + k, v); } catch (e) {} },
+  };
+  state.view = store.get('view', 'date');
+  state.filter = store.get('filter', '');
+  state.shopMode = store.get('shopMode', 'build');
+  try { const cf = JSON.parse(store.get('catFilter', '{}')); for (const m of ['build', 'market']) if (Array.isArray(cf[m])) state.catFilter[m] = cf[m].map(String); } catch (e) {}
+  try { state.collapsed = new Set(JSON.parse(store.get('collapsed', '[]'))); } catch (e) {}
+  const hashTab = () => { const h = location.hash.slice(1); return TABS.includes(h) ? h : null; };
+  state.tab = hashTab() || store.get('tab', 'tarefas');
+  if (!TABS.includes(state.tab)) state.tab = 'tarefas';
+
+  const $ = s => document.querySelector(s);
+  const statusEl = $('#status');
+  function showStatus(msg) { statusEl.textContent = msg; statusEl.hidden = !msg; }
+
+  // ---------- Toast ----------
+  let toastTimer = null, undoFn = null;
+  function toast(text, undo) {
+    $('#toastText').textContent = text;
+    undoFn = undo || null;
+    $('#toastUndo').hidden = !undo;
+    $('#toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, 6000);
+  }
+  $('#toastUndo').addEventListener('click', async () => {
+    const fn = undoFn; undoFn = null; $('#toast').hidden = true;
+    if (fn) await fn();
+  });
+
+  // ---------- Writes ----------
+  function writeFail(e) {
+    if (e && e.code === 'invalid_argument') { state.canWrite = false; toast('Você não tem permissão para alterar estes dados.'); }
+    else toast('Não consegui salvar. Confira a conexão e tente de novo.');
+  }
+  async function write(key, fn) {
+    if (state.busy.has(key)) return false;
+    state.busy.add(key); render();
+    try { await fn(); return true; }
+    catch (e) { writeFail(e); return false; }
+    finally { state.busy.delete(key); render(); }
+  }
+  const docRef = path => state.db.doc(path);
+
+  // ---------- Tasks: actions ----------
+  function lastFrom(history) {
+    if (!history.length) return { lastDone: null, lastBy: null };
+    const top = history.reduce((a, b) => (b.date > a.date ? b : a));
+    return { lastDone: top.date, lastBy: top.by || null };
+  }
+  async function markDone(t, date) {
+    const prev = { lastDone: t.lastDone || null, lastBy: t.lastBy || null, history: (t.history || []).slice(), nextDue: t.nextDue ?? null };
+    const history = [{ date, by: state.me }, ...prev.history].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+    const last = lastFrom(history);
+    const next = nextDue({ ...t, ...last });
+    const ok = await write('tasks/' + t.id, () => docRef('tasks/' + t.id).update({ ...last, history, nextDue: next }));
+    if (ok) {
+      const when = date === todayISO() ? 'hoje' : short(date);
+      toast(`${t.name}: feita ${when}. Próxima: ${next ? short(next) : '—'}`, () =>
+        write('tasks/' + t.id, () => docRef('tasks/' + t.id).update(prev)));
+    }
+  }
+  async function removeEntry(t, idx) {
+    const history = (t.history || []).slice();
+    const [removed] = history.splice(idx, 1);
+    const last = lastFrom(history);
+    const ok = await write('tasks/' + t.id, () => docRef('tasks/' + t.id).update({ ...last, history, nextDue: nextDue({ ...t, ...last }) }));
+    if (ok) toast(`Registro de ${short(removed.date)} removido.`);
+  }
+
+  // ---------- Render ----------
+  let renderSeq = 0;
+  async function render() {
+    const seq = ++renderSeq;
+    const today = todayISO();
+    const ids = [...new Set([
+      ...state.tasks.flatMap(t => [t.lastBy, ...(t.history || []).map(h => h.by)]),
+      ...state.rems.flatMap(r => [r.createdBy, r.doneBy]),
+    ].filter(Boolean))];
+    const names = {};
+    if (state.user && ids.length) {
+      try {
+        const ps = await state.user.profiles(ids);
+        for (const id of ids) { const p = ps[id]; names[id] = p && p.isMe ? 'você' : ((p && p.name) || '').split(' ')[0]; }
+      } catch (e) {}
+    }
+    if (seq !== renderSeq) return;
+    refreshSecs();
+    paintChrome(today);
+    paintTasks(today, names);
+    paintShop();
+    paintRems(today, names);
+    paintCats();
+  }
+
+  function taskCounts(today) {
+    let late = 0, now = 0, week = 0;
+    for (const t of state.tasks) { const k = info(t, today).kind; if (k === 'late') late++; else if (k === 'today') now++; else if (k === 'soon') week++; }
+    return { late, now, week };
+  }
+
+  function paintChrome(today) {
+    const td = parse(today);
+    $('#todayLine').textContent = `${cap(WD[td.getUTCDay()])}, ${td.getUTCDate()} de ${MONTHS[td.getUTCMonth()]}`;
+    for (const tab of TABS) {
+      const on = tab === state.tab;
+      $('#tab-' + tab).setAttribute('aria-selected', String(on));
+      $('#panel-' + tab).hidden = !on;
+    }
+    const c = taskCounts(today);
+    setBadge('tarefas', c.late + c.now, c.late > 0);
+    setBadge('compras', state.shop.filter(i => i.need).length, false);
+    const openRems = state.rems.filter(r => !r.done);
+    setBadge('lembretes', openRems.length, openRems.some(r => r.due && r.due <= today));
+  }
+  function setBadge(tab, n, alert) {
+    const b = $('#badge-' + tab);
+    b.hidden = !n; b.textContent = n; b.classList.toggle('alert', !!alert);
+  }
+
+  // ---------- Tasks: paint ----------
+  function paintTasks(today, names) {
+    const listEl = $('#taskList');
+    const all = state.tasks.map(t => ({ t, i: info(t, today) }));
+    const groups = [...new Set(state.tasks.map(t => (t.group || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    if (state.filter && !groups.includes(state.filter)) state.filter = '';
+
+    const { late: nLate, now: nToday, week: nWeek } = taskCounts(today);
+    const sum = $('#taskSummary');
+    if (!state.loaded.tasks) sum.textContent = 'Carregando as tarefas…';
+    else if (!state.tasks.length) sum.textContent = 'Nenhuma tarefa cadastrada ainda.';
+    else {
+      const lateTxt = `${nLate} ${nLate === 1 ? 'atrasada' : 'atrasadas'}`;
+      const weekTxt = nWeek ? `${nWeek} nos próximos 7 dias` : '';
+      let cls = '', big, rest = [];
+      if (nToday) { big = `${nToday} pra hoje`; if (nLate) rest.push(`mais <b>${lateTxt}</b>`); }
+      else if (nLate) { cls = 'is-late'; big = lateTxt; rest.push('nada vence hoje'); }
+      else { cls = 'is-calm'; big = 'Tudo em dia'; }
+      if (weekTxt) rest.push(weekTxt);
+      sum.innerHTML = `<span class="hero ${cls}"><span class="hero-n">${big}</span>${rest.length ? `<span class="hero-rest">${rest.join(' · ')}</span>` : ''}</span>`;
+    }
+
+    document.querySelectorAll('#taskView button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
+    const chips = $('#taskChips');
+    chips.hidden = groups.length < 2;
+    chips.innerHTML = [['', 'Todos'], ...groups.map(g => [g, g])]
+      .map(([v, l]) => `<button type="button" class="chip" data-filter="${esc(v)}" aria-pressed="${state.filter === v}">${esc(l)}</button>`).join('');
+    $('#groupList').innerHTML = groups.map(g => `<option value="${esc(g)}"></option>`).join('');
+    $('#newTaskBtn').disabled = !state.canWrite || !state.db;
+
+    const keep = {};
+    listEl.querySelectorAll('input[data-other]').forEach(inp => { if (inp.value) keep[inp.dataset.other] = inp.value; });
+
+    if (!state.loaded.tasks) { listEl.innerHTML = ''; return; }
+    if (!state.tasks.length) {
+      listEl.innerHTML = `<div class="empty"><p>Cadastre as tarefas da casa com a periodicidade de cada uma. Quando você marcar que fez, a próxima data é recalculada a partir daquele dia.</p><button type="button" class="btn btn-primary" data-act="new">+ Cadastrar a primeira tarefa</button></div>`;
+      return;
+    }
+
+    const shown = all.filter(x => !state.filter || (x.t.group || '').trim() === state.filter);
+    shown.sort((a, b) => {
+      if (a.i.due === b.i.due) return a.t.name.localeCompare(b.t.name, 'pt-BR');
+      if (!a.i.due) return 1; if (!b.i.due) return -1;
+      return a.i.due.localeCompare(b.i.due);
+    });
+
+    let sections;
+    if (state.view === 'group') {
+      const map = new Map();
+      for (const x of shown) { const g = (x.t.group || '').trim() || 'Sem grupo'; if (!map.has(g)) map.set(g, []); map.get(g).push(x); }
+      sections = [...map.entries()].sort((a, b) => a[0] === 'Sem grupo' ? 1 : b[0] === 'Sem grupo' ? -1 : a[0].localeCompare(b[0], 'pt-BR'))
+        .map(([g, items]) => ({ title: g, cls: '', items }));
+    } else {
+      const defs = [
+        ['Atrasadas', 'is-late', x => x.i.kind === 'late'],
+        ['Hoje', 'is-today', x => x.i.kind === 'today'],
+        ['Próximos 7 dias', '', x => x.i.kind === 'soon'],
+        ['Mais adiante', '', x => x.i.kind === 'later'],
+        ['Sem registro', '', x => x.i.kind === 'new'],
+      ];
+      sections = defs.map(([title, cls, f]) => ({ title, cls, items: shown.filter(f) })).filter(s => s.items.length);
+    }
+
+    listEl.innerHTML = sections.map(s => `
+      <section class="section ${s.cls}">
+        <h2>${esc(s.title)} <span class="count">${s.items.length}</span></h2>
+        <ul class="list">${s.items.map(x => taskHTML(x.t, x.i, today, names)).join('')}</ul>
+      </section>`).join('') || `<div class="empty"><p>Nenhuma tarefa neste grupo.</p></div>`;
+
+    for (const [id, v] of Object.entries(keep)) { const inp = listEl.querySelector(`input[data-other="${CSS.escape(id)}"]`); if (inp) inp.value = v; }
+  }
+
+  function taskHTML(t, i, today, names) {
+    const open = state.open.has(t.id);
+    const busy = state.busy.has('tasks/' + t.id);
+    const doneToday = t.lastDone === today;
+    const who = t.lastBy && names[t.lastBy] ? `, por ${esc(names[t.lastBy])}` : '';
+    const group = (t.group || '').trim();
+    const meta = [
+      `<span class="pill ${i.kind === 'later' ? '' : i.kind}">${esc(i.pill)}</span>`,
+      i.due ? `<span class="due-date">${esc(short(i.due))}</span>` : '',
+      `<span>${esc(periodText(t))}</span>`,
+      state.view === 'date' && group ? `<span>${esc(group)}</span>` : '',
+    ].filter(Boolean).join('<span class="dot">·</span>');
+    const last = t.lastDone ? `Última vez ${rel(diff(today, t.lastDone))}, ${esc(short(t.lastDone))}${who}` : 'Ainda não registrada';
+    const dis = (!state.canWrite || busy) ? 'disabled' : '';
+
+    let detail = '';
+    if (open) {
+      const hist = (t.history || []).slice(0, 12);
+      detail = `<div class="task-detail">
+        ${t.notes ? `<div><p class="detail-label">Observações</p><p class="notes">${esc(t.notes)}</p></div>` : ''}
+        <div><p class="detail-label">Histórico</p>
+          ${hist.length ? `<ul class="history">${hist.map((h, idx) => `<li><span>${esc(longDate(h.date))}${h.by && names[h.by] ? ` <span class="who">· ${esc(names[h.by])}</span>` : ''}</span>${state.canWrite ? `<button type="button" class="btn btn-ghost" data-act="rm" data-id="${esc(t.id)}" data-idx="${idx}" ${dis}>remover</button>` : ''}</li>`).join('')}</ul>` : '<p class="hint">Nenhum registro ainda.</p>'}
+        </div>
+        ${state.canWrite ? `<div class="detail-actions"><button type="button" class="btn" data-act="edit" data-id="${esc(t.id)}">Editar tarefa</button></div>` : ''}
+      </div>`;
+    }
+
+    return `<li class="task">
+      <div class="task-main">
+        <button type="button" class="task-toggle" data-act="toggle" data-id="${esc(t.id)}" aria-expanded="${open}">
+          <span class="task-name">${esc(t.name)}</span>
+          <span class="task-meta">${meta}</span>
+          <span class="task-meta">${last}</span>
+        </button>
+      </div>
+      ${i.due ? `<div class="meter ${i.kind}" aria-hidden="true"><span style="width:${Math.round(i.frac * 100)}%"></span></div>` : ''}
+      ${state.canWrite ? `<div class="register">
+        <div class="btns">
+          ${doneToday
+            ? `<button type="button" class="btn done-btn is-done" disabled>Feita hoje ✓</button>`
+            : `<button type="button" class="btn btn-primary done-btn" data-act="done" data-id="${esc(t.id)}" ${dis}>Fiz hoje</button>`}
+          <button type="button" class="btn btn-ghost" data-act="pick" data-id="${esc(t.id)}" aria-expanded="${state.picking.has(t.id)}" ${dis}>Outra data</button>
+        </div>
+        ${state.picking.has(t.id) ? `<div class="pick">
+          <input type="date" max="${today}" value="${addDays(today, -1)}" data-other="${esc(t.id)}" aria-label="Data em que foi feita" ${dis}>
+          <button type="button" class="btn btn-primary" data-act="other" data-id="${esc(t.id)}" ${dis}>Registrar</button>
+          <button type="button" class="btn btn-ghost" data-act="pick" data-id="${esc(t.id)}">Cancelar</button>
+        </div>` : ''}
+      </div>` : ''}
+      ${detail}
+    </li>`;
+  }
+
+  // ---------- Shopping: paint ----------
+  const qtyOf = it => state.qty[it.id] ?? (parseInt(it.qty, 10) || 1);
+  const catMatch = (it, mode) => { const sel = state.catFilter[mode]; return !sel.length || sel.includes(secOf(it)); };
+  function saveCatFilter() { store.set('catFilter', JSON.stringify(state.catFilter)); }
+  function catChipsHTML(mode, list) {
+    const sel = state.catFilter[mode];
+    const counts = {};
+    for (const i of list) { const k = secOf(i); counts[k] = (counts[k] || 0) + 1; }
+    const secs = sectionsFor(list).filter(c => mode !== 'market' || counts[c.id] || sel.includes(c.id));
+    return [`<button type="button" class="chip" data-cat="" aria-pressed="${!sel.length}">Todas</button>`]
+      .concat(secs.map(c => `<button type="button" class="chip" data-cat="${esc(c.id)}" aria-pressed="${sel.includes(c.id)}">${esc(c.label)}${mode === 'market' ? ` (${counts[c.id] || 0})` : ''}</button>`))
+      .join('');
+  }
+
+  function paintShop() {
+    const listEl = $('#shopList');
+    const items = state.shop;
+    const needed = items.filter(i => i.need);
+    const inCart = needed.filter(i => i.inCart);
+    const mode = state.shopMode, market = mode === 'market';
+    for (const m of ['build', 'market']) state.catFilter[m] = state.catFilter[m].filter(id => id === '_none' || SEC_IDS.has(id));
+
+    const sum = $('#shopSummary');
+    if (!state.loaded.shop) sum.textContent = 'Carregando a lista…';
+    else if (!items.length) sum.textContent = 'Nenhum item cadastrado ainda.';
+    else sum.innerHTML = needed.length
+      ? `<b>${plural(needed.length, 'item', 'itens')} para comprar</b>${inCart.length ? `, ${inCart.length} no carrinho` : ''}. ${items.length} no inventário.`
+      : `Nada marcado para comprar. ${items.length} itens no inventário.`;
+
+    document.querySelectorAll('#shopMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    $('#marketBtn').textContent = needed.length ? `Ir ao mercado (${needed.length})` : 'Ir ao mercado';
+    $('#shopSearchWrap').hidden = market;
+    $('#buildHint').hidden = market || !items.length || !state.canWrite;
+    const chips = $('#catChips');
+    chips.hidden = !state.loaded.shop || !(market ? needed.length : items.length);
+    chips.innerHTML = catChipsHTML(mode, market ? needed : items);
+    $('#newItemBtn').disabled = !state.canWrite || !state.db;
+    $('#manageCatsBtn').disabled = !state.canWrite || !state.db;
+    const showAside = !market && state.loaded.shop && items.length > 0;
+    $('#shopLayout').classList.toggle('with-aside', showAside);
+    $('#shopAside').innerHTML = showAside ? asideHTML(needed) : '';
+
+    if (!state.loaded.shop) { listEl.innerHTML = ''; $('#shopBar').hidden = true; return; }
+
+    if (market) {
+      const list = needed.filter(i => catMatch(i, 'market'));
+      const cartHere = list.filter(i => i.inCart).length;
+      $('#shopBar').hidden = !needed.length;
+      $('#cartInfo').textContent = `${cartHere} de ${list.length} no carrinho`;
+      $('#finishBtn').disabled = !state.canWrite || !inCart.length;
+      $('#finishBtn').textContent = inCart.length ? `Finalizar compra (${inCart.length})` : 'Finalizar compra';
+      if (!needed.length) {
+        listEl.innerHTML = `<div class="empty"><p>Nada marcado para comprar.</p><p>Em "Montar lista", marque o que está faltando em casa e a quantidade.</p></div>`;
+        return;
+      }
+      if (!list.length) { listEl.innerHTML = `<div class="empty"><p>Nada para comprar nas categorias escolhidas.</p></div>`; return; }
+      listEl.innerHTML = sectionsFor(list).map(c => {
+        const its = list.filter(i => secOf(i) === c.id)
+          .sort((a, b) => (a.inCart === b.inCart ? a.name.localeCompare(b.name, 'pt-BR') : a.inCart ? 1 : -1));
+        if (!its.length) return '';
+        const done = its.filter(i => i.inCart).length;
+        return `<section class="section">
+          <h2>${esc(c.label)} <span class="count">${done}/${its.length}</span></h2>
+          <ul class="items">${its.map(marketHTML).join('')}</ul>
+        </section>`;
+      }).join('');
+      return;
+    }
+
+    $('#shopBar').hidden = true;
+    const q = norm(state.shopQuery);
+    // A search looks in every category, so an item is never re-added just because a filter hid it.
+    const list = q ? items.filter(i => norm(i.name).includes(q)) : items.filter(i => catMatch(i, 'build'));
+    const exact = q && items.some(i => norm(i.name) === q);
+    let html = '';
+    if (q && !exact && state.canWrite) {
+      html += `<div class="add-row"><span>“${esc(state.shopQuery.trim())}” não está no inventário.</span><button type="button" class="btn btn-primary" data-act="add-item">+ Adicionar</button></div>`;
+    }
+    if (!items.length && !q) {
+      html += `<div class="empty"><p>Cadastre os itens que vocês costumam comprar. Depois é só marcar o que está faltando.</p></div>`;
+    } else if (!q && !list.length) {
+      html += `<div class="empty"><p>Nenhum item nas categorias escolhidas.</p></div>`;
+    }
+    html += sectionsFor(list).map(c => {
+      const its = list.filter(i => secOf(i) === c.id).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      if (!its.length) return '';
+      const nNeed = its.filter(i => i.need).length;
+      const expanded = !!q || !state.collapsed.has(c.id);
+      return `<section class="section">
+        <button type="button" class="sec-toggle" data-act="sec" data-sec="${esc(c.id)}" aria-expanded="${expanded}">
+          <h2>${esc(c.label)}</h2>
+          <span class="sec-meta">${nNeed ? `${nNeed} de ${its.length} para comprar` : plural(its.length, 'item', 'itens')}<span class="chev" aria-hidden="true">▾</span></span>
+        </button>
+        ${expanded ? `<ul class="items">${its.map(buildHTML).join('')}</ul>` : ''}
+      </section>`;
+    }).join('');
+    if (q && !list.length && !state.canWrite) html += `<div class="empty"><p>Nenhum item encontrado.</p></div>`;
+    if (!q && needed.length && state.canWrite) {
+      html += `<div class="foot-actions"><button type="button" class="btn btn-ghost btn-danger" data-act="clear-need" id="clearNeedBtn">Desmarcar tudo</button></div>`;
+    }
+    listEl.innerHTML = html;
+  }
+
+  function asideHTML(needed) {
+    const head = `<div class="aside-head"><h2>Para comprar</h2>${needed.length ? `<span class="badge">${needed.length}</span>` : ''}</div>`;
+    if (!needed.length) return head + `<p class="hint">Toque nos itens ao lado para montar a lista.</p>`;
+    const groups = sectionsFor(needed).map(c => {
+      const its = needed.filter(i => secOf(i) === c.id).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      if (!its.length) return '';
+      return `<h3 class="aside-cat">${esc(c.label)}</h3><ul class="aside-list">${its.map(i => `<li>
+        <span class="nm">${esc(i.name)}</span><span class="aside-qty">${qtyOf(i)}</span>
+        <button type="button" data-act="unmark" data-id="${esc(i.id)}" aria-label="Tirar ${esc(i.name)} da lista" ${state.canWrite ? '' : 'disabled'}>×</button>
+      </li>`).join('')}</ul>`;
+    }).join('');
+    return head + `<div>${groups}</div><div class="aside-acts">
+      <button type="button" class="btn" data-act="copy-all">Copiar lista</button>
+      <button type="button" class="btn btn-primary" data-act="go-market">Ir ao mercado</button>
+    </div>`;
+  }
+
+  function buildHTML(it) {
+    const busy = state.busy.has('shop/' + it.id);
+    const dis = (!state.canWrite || busy) ? 'disabled' : '';
+    const q = qtyOf(it);
+    return `<li class="item ${it.need ? 'is-need' : ''}">
+      <button type="button" class="item-name" data-act="need" data-id="${esc(it.id)}" aria-pressed="${!!it.need}" title="${it.need ? 'Desmarcar' : 'Marcar para comprar'}" ${dis}>${esc(it.name)}${it.note ? `<small>${esc(it.note)}</small>` : ''}</button>
+      ${it.need ? `<div class="stepper" role="group" aria-label="Quantidade">
+        <button type="button" data-act="qty" data-d="-1" data-id="${esc(it.id)}" aria-label="${q <= 1 ? `Tirar ${esc(it.name)} da lista` : 'Diminuir'}" ${dis}>−</button>
+        <span>${q}</span>
+        <button type="button" data-act="qty" data-d="1" data-id="${esc(it.id)}" aria-label="Aumentar" ${dis}>+</button>
+      </div>` : ''}
+      ${state.canWrite ? `<button type="button" class="edit-btn" data-act="edit-item" data-id="${esc(it.id)}" aria-label="Editar ${esc(it.name)}">✎</button>` : ''}
+    </li>`;
+  }
+
+  function marketHTML(it) {
+    const busy = state.busy.has('shop/' + it.id);
+    const q = qtyOf(it);
+    return `<li class="item market ${it.inCart ? 'in-cart' : ''}">
+      <button type="button" class="market-row" data-act="cart" data-id="${esc(it.id)}" aria-pressed="${!!it.inCart}" ${(!state.canWrite || busy) ? 'disabled' : ''}>
+        <span class="check" aria-pressed="${!!it.inCart}" aria-hidden="true">✓</span>
+        <span class="item-name">${esc(it.name)}${it.note ? `<small>${esc(it.note)}</small>` : ''}</span>
+        <span class="qty" aria-label="Quantidade: ${q}">${q} <small>un.</small></span>
+      </button>
+    </li>`;
+  }
+
+  // ---------- Shopping: actions ----------
+  const shopById = id => state.shop.find(i => i.id === id);
+  function toggleNeed(it) {
+    if (it.need) return unmark(it);
+    write('shop/' + it.id, () => docRef('shop/' + it.id).update({ need: true, qty: 1, inCart: false, markedBy: state.me }));
+  }
+  async function unmark(it) {
+    const prevQty = qtyOf(it);
+    clearTimeout(qtyTimers[it.id]); delete state.qty[it.id];
+    const ok = await write('shop/' + it.id, () => docRef('shop/' + it.id).update({ need: false, inCart: false, qty: 1 }));
+    if (ok) toast(`${it.name} saiu da lista.`, () =>
+      write('shop/' + it.id, () => docRef('shop/' + it.id).update({ need: true, qty: prevQty, inCart: false })));
+  }
+  const qtyTimers = {};
+  function bumpQty(it, d) {
+    if (qtyOf(it) + d < 1) return unmark(it);
+    const q = Math.min(99, qtyOf(it) + d);
+    state.qty[it.id] = q; render();
+    clearTimeout(qtyTimers[it.id]);
+    qtyTimers[it.id] = setTimeout(async () => {
+      try { await docRef('shop/' + it.id).update({ qty: q }); }
+      catch (e) { writeFail(e); }
+      finally { if (state.qty[it.id] === q) delete state.qty[it.id]; render(); }
+    }, 500);
+  }
+  function toggleCart(it) {
+    write('shop/' + it.id, () => docRef('shop/' + it.id).update({ inCart: !it.inCart }));
+  }
+  async function finishShopping() {
+    const bought = state.shop.filter(i => i.need && i.inCart);
+    if (!bought.length) return;
+    const today = todayISO();
+    const prev = bought.map(i => ({ id: i.id, data: { need: true, inCart: true, qty: qtyOf(i), lastBought: i.lastBought || null } }));
+    $('#finishBtn').disabled = true;
+    try {
+      await Promise.all(bought.map(i => docRef('shop/' + i.id).update({ need: false, inCart: false, qty: 1, lastBought: today })));
+      toast(`${plural(bought.length, 'item comprado', 'itens comprados')}. A lista foi atualizada.`, async () => {
+        try { await Promise.all(prev.map(p => docRef('shop/' + p.id).update(p.data))); } catch (e) { writeFail(e); }
+      });
+    } catch (e) { writeFail(e); }
+    render();
+  }
+  let clearArmed = false, clearTimer = null;
+  async function clearNeed(btn) {
+    if (!clearArmed) {
+      clearArmed = true; btn.textContent = 'Confirmar: desmarcar todos';
+      clearTimeout(clearTimer); clearTimer = setTimeout(() => { clearArmed = false; render(); }, 4000);
+      return;
+    }
+    clearArmed = false;
+    const marked = state.shop.filter(i => i.need);
+    const prev = marked.map(i => ({ id: i.id, data: { need: true, qty: qtyOf(i), inCart: !!i.inCart } }));
+    try {
+      await Promise.all(marked.map(i => docRef('shop/' + i.id).update({ need: false, inCart: false })));
+      toast(`${plural(marked.length, 'item desmarcado', 'itens desmarcados')}.`, async () => {
+        try { await Promise.all(prev.map(p => docRef('shop/' + p.id).update(p.data))); } catch (e) { writeFail(e); }
+      });
+    } catch (e) { writeFail(e); }
+  }
+  function listText(useFilter) {
+    const list = state.shop.filter(i => i.need && !i.inCart && (!useFilter || catMatch(i, 'market')));
+    const today = parse(todayISO());
+    const lines = [`Lista de compras (${pad(today.getUTCDate())}/${pad(today.getUTCMonth() + 1)})`];
+    for (const c of sectionsFor(list)) {
+      const its = list.filter(i => secOf(i) === c.id).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      if (!its.length) continue;
+      lines.push('', c.label.toUpperCase());
+      for (const i of its) lines.push(`- ${i.name} (${qtyOf(i)})${i.note ? ` – ${i.note}` : ''}`);
+    }
+    return lines.join('\n');
+  }
+  async function copyList(useFilter) {
+    const text = listText(useFilter !== false);
+    try { await navigator.clipboard.writeText(text); toast('Lista copiada. Cole no WhatsApp ou onde quiser.'); return; } catch (e) {}
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    toast(ok ? 'Lista copiada. Cole no WhatsApp ou onde quiser.' : 'Não consegui copiar neste aparelho.');
+  }
+
+  // ---------- Reminders: paint ----------
+  function remDue(r, today) {
+    if (!r.due) return null;
+    const d = diff(today, r.due);
+    if (d < 0) return { kind: 'late', text: d === -1 ? 'Venceu ontem' : `Venceu há ${-d} dias` };
+    if (d === 0) return { kind: 'today', text: 'Prazo hoje' };
+    if (d === 1) return { kind: 'soon', text: 'Prazo amanhã' };
+    if (d <= 7) return { kind: 'soon', text: `Prazo em ${d} dias` };
+    return { kind: '', text: `Prazo ${short(r.due)}` };
+  }
+  function paintRems(today, names) {
+    const listEl = $('#remList');
+    const open = state.rems.filter(r => !r.done);
+    const done = state.rems.filter(r => r.done);
+    const lateN = open.filter(r => r.due && r.due < today).length;
+    const todayN = open.filter(r => r.due === today).length;
+    const sum = $('#remSummary');
+    if (!state.loaded.rems) sum.textContent = 'Carregando os lembretes…';
+    else if (!open.length) sum.textContent = done.length ? 'Nenhum lembrete aberto.' : 'Anote aqui o que precisa ser resolvido na casa.';
+    else {
+      const parts = [`<b>${plural(open.length, 'lembrete aberto', 'lembretes abertos')}</b>`];
+      if (lateN) parts.push(`<b class="n-late">${plural(lateN, 'com prazo vencido', 'com prazo vencido')}</b>`);
+      if (todayN) parts.push(`<b class="n-today">${todayN} para hoje</b>`);
+      sum.innerHTML = parts.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.';
+    }
+    document.querySelectorAll('#remFilter button').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.rf === state.remFilter));
+      b.textContent = b.dataset.rf === 'open' ? `Abertos (${open.length})` : `Concluídos (${done.length})`;
+    });
+    $('#quickRem').hidden = !state.canWrite || !state.db;
+    if (!state.loaded.rems) { listEl.innerHTML = ''; return; }
+
+    let list;
+    if (state.remFilter === 'done') list = done.slice().sort((a, b) => String(b.doneAt || '').localeCompare(String(a.doneAt || '')));
+    else list = open.slice().sort((a, b) => {
+      if (a.due && b.due) return a.due.localeCompare(b.due);
+      if (a.due) return -1; if (b.due) return 1;
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    });
+    if (!list.length) {
+      listEl.innerHTML = state.remFilter === 'done'
+        ? `<div class="empty"><p>Nenhum lembrete concluído ainda.</p></div>`
+        : `<div class="empty"><p>Nada pendente. Use o campo acima para anotar algo como “Marcar faxina” ou “Agendar dedetização”.</p></div>`;
+      return;
+    }
+    listEl.innerHTML = `<div class="cards">${list.map(r => remHTML(r, today, names)).join('')}</div>`;
+  }
+  function remHTML(r, today, names) {
+    const due = r.done ? null : remDue(r, today);
+    const busy = state.busy.has('reminders/' + r.id);
+    const dis = (!state.canWrite || busy) ? 'disabled' : '';
+    const created = r.createdAt ? short(String(r.createdAt).slice(0, 10)) : '';
+    const by = r.createdBy && names[r.createdBy] ? `por ${esc(names[r.createdBy])}` : '';
+    const who = r.done
+      ? `Concluído${r.doneAt ? ` em ${esc(short(String(r.doneAt).slice(0, 10)))}` : ''}${r.doneBy && names[r.doneBy] ? ` por ${esc(names[r.doneBy])}` : ''}`
+      : [created && `Criado ${esc(created)}`, by].filter(Boolean).join(' ');
+    return `<article class="card ${r.done ? 'is-done' : ''} ${due && due.kind === 'late' ? 'is-late' : ''}">
+      <div class="card-top">
+        <h3 class="card-title">${esc(r.title)}</h3>
+        ${due ? `<span class="pill ${due.kind}">${esc(due.text)}</span>` : ''}
+      </div>
+      ${r.notes ? `<p class="card-notes">${esc(r.notes)}</p>` : ''}
+      <div class="card-foot">
+        <span class="card-who">${who}</span>
+        ${state.canWrite ? `<div class="card-acts">
+          <button type="button" class="btn btn-ghost" data-act="edit-rem" data-id="${esc(r.id)}">Editar</button>
+          ${r.done
+            ? `<button type="button" class="btn" data-act="reopen" data-id="${esc(r.id)}" ${dis}>Reabrir</button>`
+            : `<button type="button" class="btn btn-primary" data-act="done-rem" data-id="${esc(r.id)}" ${dis}>Concluir</button>`}
+        </div>` : ''}
+      </div>
+    </article>`;
+  }
+
+  // ---------- Events: tabs ----------
+  function setTab(tab) {
+    if (!TABS.includes(tab)) return;
+    state.tab = tab; store.set('tab', tab);
+    if (location.hash.slice(1) !== tab) { try { history.replaceState(null, '', '#' + tab); } catch (e) { location.hash = tab; } }
+    render();
+  }
+  document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+  window.addEventListener('hashchange', () => { const t = hashTab(); if (t && t !== state.tab) { state.tab = t; render(); } });
+
+  // ---------- Events: tasks ----------
+  $('#taskView').addEventListener('click', e => {
+    const b = e.target.closest('button[data-view]'); if (!b) return;
+    state.view = b.dataset.view; store.set('view', state.view); render();
+  });
+  $('#taskChips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-filter]'); if (!b) return;
+    state.filter = b.dataset.filter; store.set('filter', state.filter); render();
+  });
+  $('#newTaskBtn').addEventListener('click', () => openTaskEditor(null));
+  $('#taskList').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const t = state.tasks.find(x => x.id === b.dataset.id);
+    switch (b.dataset.act) {
+      case 'new': openTaskEditor(null); break;
+      case 'toggle': state.open.has(t.id) ? state.open.delete(t.id) : state.open.add(t.id); render(); break;
+      case 'done': markDone(t, todayISO()); break;
+      case 'pick': state.picking.has(t.id) ? state.picking.delete(t.id) : state.picking.add(t.id); render(); break;
+      case 'other': {
+        const inp = $('#taskList').querySelector(`input[data-other="${CSS.escape(t.id)}"]`);
+        const v = inp && inp.value;
+        if (!v) { toast('Escolha a data em que a tarefa foi feita.'); return; }
+        if (v > todayISO()) { toast('A data não pode ser no futuro.'); return; }
+        state.picking.delete(t.id);
+        markDone(t, v); break;
+      }
+      case 'rm': removeEntry(t, parseInt(b.dataset.idx, 10)); break;
+      case 'edit': openTaskEditor(t); break;
+    }
+  });
+
+  // ---------- Events: shopping ----------
+  $('#shopMode').addEventListener('click', e => {
+    const b = e.target.closest('button[data-mode]'); if (!b) return;
+    state.shopMode = b.dataset.mode; store.set('shopMode', state.shopMode); render();
+  });
+  $('#catChips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-cat]'); if (!b) return;
+    const mode = state.shopMode, id = b.dataset.cat, sel = state.catFilter[mode];
+    state.catFilter[mode] = !id ? [] : sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id];
+    saveCatFilter(); render();
+  });
+  $('#shopSearch').addEventListener('input', e => { state.shopQuery = e.target.value; paintShop(); });
+  $('#shopSearch').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const q = norm(state.shopQuery); if (!q) return;
+    const match = state.shop.filter(i => norm(i.name).includes(q));
+    if (match.length === 1 && state.canWrite) { toggleNeed(match[0]); state.shopQuery = ''; e.target.value = ''; }
+    else if (!state.shop.some(i => norm(i.name) === q) && state.canWrite) openItemEditor(null, state.shopQuery.trim());
+  });
+  $('#newItemBtn').addEventListener('click', () => openItemEditor(null, ''));
+  $('#shopList').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const it = shopById(b.dataset.id);
+    switch (b.dataset.act) {
+      case 'sec': {
+        const k = b.dataset.sec;
+        state.collapsed.has(k) ? state.collapsed.delete(k) : state.collapsed.add(k);
+        store.set('collapsed', JSON.stringify([...state.collapsed])); render(); break;
+      }
+      case 'need': if (it) toggleNeed(it); break;
+      case 'qty': if (it) bumpQty(it, parseInt(b.dataset.d, 10)); break;
+      case 'cart': if (it) toggleCart(it); break;
+      case 'edit-item': if (it && state.canWrite) openItemEditor(it); break;
+      case 'add-item': openItemEditor(null, state.shopQuery.trim()); break;
+      case 'clear-need': clearNeed(b); break;
+    }
+  });
+  $('#finishBtn').addEventListener('click', finishShopping);
+  $('#copyListBtn').addEventListener('click', () => copyList(true));
+  $('#shopAside').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'unmark') { const it = shopById(b.dataset.id); if (it) unmark(it); }
+    else if (b.dataset.act === 'copy-all') copyList(false);
+    else if (b.dataset.act === 'go-market') { state.shopMode = 'market'; store.set('shopMode', 'market'); render(); window.scrollTo({ top: 0 }); }
+  });
+
+  // ---------- Events: reminders ----------
+  $('#remFilter').addEventListener('click', e => {
+    const b = e.target.closest('button[data-rf]'); if (!b) return;
+    state.remFilter = b.dataset.rf; render();
+  });
+  $('#quickRem').addEventListener('submit', async e => {
+    e.preventDefault();
+    const inp = $('#quickRemInput');
+    const title = inp.value.trim();
+    if (!title || !state.db) return;
+    inp.disabled = true;
+    try {
+      await state.db.collection('reminders').doc().set({ title, notes: '', due: null, done: false, doneAt: null, doneBy: null, createdBy: state.me, createdAt: new Date().toISOString() });
+      inp.value = ''; state.remFilter = 'open';
+      toast('Lembrete criado. Toque em Editar para pôr prazo ou detalhes.');
+    } catch (err) { writeFail(err); }
+    finally { inp.disabled = false; inp.focus(); render(); }
+  });
+  $('#remList').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const r = state.rems.find(x => x.id === b.dataset.id); if (!r) return;
+    const path = 'reminders/' + r.id;
+    switch (b.dataset.act) {
+      case 'edit-rem': openRemEditor(r); break;
+      case 'done-rem':
+        write(path, () => docRef(path).update({ done: true, doneAt: new Date().toISOString(), doneBy: state.me })).then(ok => {
+          if (ok) toast(`${r.title}: concluído.`, () => write(path, () => docRef(path).update({ done: false, doneAt: null, doneBy: null })));
+        });
+        break;
+      case 'reopen': write(path, () => docRef(path).update({ done: false, doneAt: null, doneBy: null })); break;
+    }
+  });
+
+  // ---------- Sheets ----------
+  const f = id => document.getElementById(id);
+  function openSheet(id, focusId) { f(id).hidden = false; setTimeout(() => f(focusId).focus(), 30); }
+  function closeSheets() { document.querySelectorAll('.overlay').forEach(o => { o.hidden = true; }); editing = null; editingItem = null; editingRem = null; state.catDeleting = null; }
+  document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-close]')) closeSheets(); }));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+  function armDelete(btn, run) {
+    if (btn.dataset.armed !== '1') {
+      btn.dataset.armed = '1'; btn.textContent = 'Confirmar exclusão';
+      clearTimeout(btn._t); btn._t = setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Excluir'; }, 4000);
+      return;
+    }
+    btn.dataset.armed = ''; btn.textContent = 'Excluir';
+    run();
+  }
+  const int = (id, lo, hi) => { const v = parseInt(f(id).value, 10); return Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
+
+  // Task editor
+  let editing = null;
+  function openTaskEditor(t) {
+    closeSheets();
+    editing = t;
+    f('editorTitle').textContent = t ? 'Editar tarefa' : 'Nova tarefa';
+    f('f-name').value = t ? t.name : '';
+    f('f-group').value = t ? (t.group || '') : (state.filter || '');
+    const mode = t ? (t.mode || 'interval') : 'interval';
+    f('m-' + mode).checked = true;
+    f('f-every').value = t && mode === 'interval' ? t.every : 7;
+    f('f-unit').value = t && mode === 'interval' ? (t.unit || 'dias') : 'dias';
+    f('f-day').value = t && mode === 'monthday' ? t.day : 1;
+    f('f-everyM').value = t && mode === 'monthday' ? t.every : 1;
+    f('f-weekday').value = t && mode === 'weekday' ? String(t.weekday) : '1';
+    f('f-everyW').value = t && mode === 'weekday' ? t.every : 1;
+    f('f-last').value = ''; f('f-last').max = todayISO();
+    f('lastDoneField').hidden = !!t;
+    f('f-notes').value = t ? (t.notes || '') : '';
+    f('formError').hidden = true;
+    f('deleteBtn').hidden = !t; f('deleteBtn').textContent = 'Excluir'; f('deleteBtn').dataset.armed = '';
+    editing = t;
+    openSheet('taskSheet', 'f-name');
+  }
+  document.querySelectorAll('.mode-opt').forEach(card => card.addEventListener('focusin', e => {
+    if (e.target.matches('input[type=number], select')) card.querySelector('input[type=radio]').checked = true;
+  }));
+  function formError(id, msg) { f(id).textContent = msg; f(id).hidden = false; }
+  f('editor').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = f('f-name').value.trim();
+    if (!name) return formError('formError', 'Dê um nome para a tarefa.');
+    const mode = document.querySelector('input[name=mode]:checked').value;
+    const body = { name, group: f('f-group').value.trim(), mode, notes: f('f-notes').value.trim(), every: 1, unit: 'dias', day: 1, weekday: 1 };
+    if (mode === 'interval') {
+      body.every = int('f-every', 1, 365); body.unit = f('f-unit').value;
+      if (!body.every) return formError('formError', 'Informe de quantos em quantos dias, semanas, meses ou anos (entre 1 e 365).');
+    } else if (mode === 'monthday') {
+      body.day = int('f-day', 1, 31); body.every = int('f-everyM', 1, 24);
+      if (!body.day) return formError('formError', 'O dia do mês vai de 1 a 31.');
+      if (!body.every) return formError('formError', 'Informe a cada quantos meses (entre 1 e 24).');
+    } else {
+      body.weekday = parseInt(f('f-weekday').value, 10); body.every = int('f-everyW', 1, 12);
+      if (!body.every) return formError('formError', 'Informe a cada quantas semanas (entre 1 e 12).');
+    }
+    f('saveBtn').disabled = true;
+    try {
+      if (editing) {
+        body.nextDue = nextDue({ ...editing, ...body });
+        await docRef('tasks/' + editing.id).update(body);
+        toast(`${name} atualizada.`);
+      } else {
+        const last = f('f-last').value || null;
+        if (last && last > todayISO()) { f('saveBtn').disabled = false; return formError('formError', 'A última vez não pode ser no futuro.'); }
+        Object.assign(body, { lastDone: last, lastBy: last ? state.me : null, history: last ? [{ date: last, by: state.me }] : [], createdAt: new Date().toISOString() });
+        body.nextDue = nextDue(body);
+        await state.db.collection('tasks').doc().set(body);
+        toast(`${name} cadastrada.`);
+      }
+      closeSheets();
+    } catch (err) {
+      formError('formError', err && err.code === 'invalid_argument' ? 'Você não tem permissão para alterar estas tarefas.' : 'Não consegui salvar. Confira a conexão e tente de novo.');
+    } finally { f('saveBtn').disabled = false; }
+  });
+  f('deleteBtn').addEventListener('click', () => armDelete(f('deleteBtn'), async () => {
+    const t = editing; if (!t) return;
+    try { await docRef('tasks/' + t.id).delete(); state.open.delete(t.id); closeSheets(); toast(`${t.name} excluída.`); }
+    catch (err) { formError('formError', 'Não consegui excluir. Tente de novo.'); }
+  }));
+
+  // Item editor
+  let editingItem = null;
+  function openItemEditor(it, presetName) {
+    closeSheets();
+    editingItem = it;
+    f('itemTitle').textContent = it ? 'Editar item' : 'Novo item';
+    f('i-name').value = it ? it.name : (presetName || '');
+    refreshSecs();
+    f('i-section').innerHTML = SECS.map(c => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('');
+    const pref = state.catFilter.build.length === 1 && SEC_IDS.has(state.catFilter.build[0]) ? state.catFilter.build[0] : store.get('lastSection', '');
+    f('i-section').value = it && SEC_IDS.has(it.section) ? it.section : (SEC_IDS.has(pref) ? pref : SECS[0].id);
+    f('i-note').value = it ? (it.note || '') : '';
+    f('i-need').checked = true;
+    f('i-needWrap').hidden = !!it;
+    f('itemError').hidden = true;
+    f('deleteItemBtn').hidden = !it; f('deleteItemBtn').textContent = 'Excluir'; f('deleteItemBtn').dataset.armed = '';
+    editingItem = it;
+    openSheet('itemSheet', presetName ? 'i-section' : 'i-name');
+  }
+  f('itemForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = f('i-name').value.trim();
+    if (!name) return formError('itemError', 'Dê um nome para o item.');
+    const dup = state.shop.find(i => norm(i.name) === norm(name) && (!editingItem || i.id !== editingItem.id));
+    if (dup) return formError('itemError', `“${dup.name}” já está no inventário, em ${secLabel(secOf(dup))}.`);
+    const body = { name, section: f('i-section').value, note: f('i-note').value.trim() };
+    store.set('lastSection', body.section);
+    f('saveItemBtn').disabled = true;
+    try {
+      if (editingItem) { await docRef('shop/' + editingItem.id).update(body); toast(`${name} atualizado.`); }
+      else {
+        const need = f('i-need').checked;
+        await state.db.collection('shop').doc().set({ ...body, need, qty: 1, inCart: false, lastBought: null, markedBy: need ? state.me : null, createdAt: new Date().toISOString() });
+        toast(need ? `${name} adicionado e marcado para comprar.` : `${name} adicionado ao inventário.`);
+        state.shopQuery = ''; f('shopSearch').value = '';
+      }
+      closeSheets();
+    } catch (err) { formError('itemError', 'Não consegui salvar. Confira a conexão e tente de novo.'); }
+    finally { f('saveItemBtn').disabled = false; render(); }
+  });
+  f('deleteItemBtn').addEventListener('click', () => armDelete(f('deleteItemBtn'), async () => {
+    const it = editingItem; if (!it) return;
+    try { await docRef('shop/' + it.id).delete(); closeSheets(); toast(`${it.name} removido do inventário.`); }
+    catch (err) { formError('itemError', 'Não consegui excluir. Tente de novo.'); }
+  }));
+
+  // Reminder editor
+  let editingRem = null;
+  function openRemEditor(r) {
+    closeSheets();
+    editingRem = r;
+    f('remTitle').textContent = r ? 'Editar lembrete' : 'Novo lembrete';
+    f('r-title').value = r ? r.title : '';
+    f('r-notes').value = r ? (r.notes || '') : '';
+    f('r-due').value = r && r.due ? r.due : '';
+    f('remError').hidden = true;
+    f('deleteRemBtn').hidden = !r; f('deleteRemBtn').textContent = 'Excluir'; f('deleteRemBtn').dataset.armed = '';
+    editingRem = r;
+    openSheet('remSheet', 'r-title');
+  }
+  f('remForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const title = f('r-title').value.trim();
+    if (!title) return formError('remError', 'Escreva o lembrete.');
+    const body = { title, notes: f('r-notes').value.trim(), due: f('r-due').value || null };
+    f('saveRemBtn').disabled = true;
+    try {
+      if (editingRem) { await docRef('reminders/' + editingRem.id).update(body); toast('Lembrete atualizado.'); }
+      else { await state.db.collection('reminders').doc().set({ ...body, done: false, doneAt: null, doneBy: null, createdBy: state.me, createdAt: new Date().toISOString() }); toast('Lembrete criado.'); }
+      closeSheets();
+    } catch (err) { formError('remError', 'Não consegui salvar. Confira a conexão e tente de novo.'); }
+    finally { f('saveRemBtn').disabled = false; }
+  });
+  f('deleteRemBtn').addEventListener('click', () => armDelete(f('deleteRemBtn'), async () => {
+    const r = editingRem; if (!r) return;
+    try { await docRef('reminders/' + r.id).delete(); closeSheets(); toast('Lembrete excluído.'); }
+    catch (err) { formError('remError', 'Não consegui excluir. Tente de novo.'); }
+  }));
+
+  // ---------- Categories ----------
+  function catError(msg) { f('catError').textContent = msg; f('catError').hidden = false; }
+  async function ensureCats() {
+    // The first change writes the defaults, so every category has a document to update.
+    if (state.cats.length) return;
+    await Promise.all(DEFAULT_SECTIONS.map(c => docRef('categories/' + c.id).set({ label: c.label, order: c.order })));
+  }
+  function openCats() {
+    closeSheets();
+    f('catError').hidden = true; f('c-new').value = '';
+    f('catSheet').hidden = false;
+    paintCats(true);
+  }
+  function paintCats(force) {
+    const list = f('catList');
+    if (f('catSheet').hidden) return;
+    if (!force && list.contains(document.activeElement) && document.activeElement.matches('input')) return;
+    const counts = {};
+    for (const i of state.shop) { const k = secOf(i); counts[k] = (counts[k] || 0) + 1; }
+    const dis = state.canWrite ? '' : 'disabled';
+    list.innerHTML = SECS.map((c, i) => {
+      const n = counts[c.id] || 0;
+      const others = SECS.filter(o => o.id !== c.id);
+      return `<li class="cat-row">
+        <div class="cat-main">
+          <input type="text" id="cat-${esc(c.id)}" value="${esc(c.label)}" data-cat="${esc(c.id)}" maxlength="40" aria-label="Nome da categoria" ${dis}>
+          <span class="cat-count">${plural(n, 'item', 'itens')}</span>
+          <button type="button" class="icon-btn" data-cact="up" data-cat="${esc(c.id)}" aria-label="Subir ${esc(c.label)}" ${i === 0 ? 'disabled' : dis}>↑</button>
+          <button type="button" class="icon-btn" data-cact="down" data-cat="${esc(c.id)}" aria-label="Descer ${esc(c.label)}" ${i === SECS.length - 1 ? 'disabled' : dis}>↓</button>
+          <button type="button" class="icon-btn btn-danger" data-cact="del" data-cat="${esc(c.id)}" aria-label="Excluir ${esc(c.label)}" ${SECS.length < 2 ? 'disabled' : dis}>✕</button>
+        </div>
+        ${state.catDeleting === c.id ? `<div class="cat-del">
+          ${n ? `<span>Mover ${n === 1 ? 'o item' : `os ${n} itens`} para</span>
+            <select id="c-move" aria-label="Categoria que recebe os itens">${others.map(o => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('')}</select>`
+            : `<span>Excluir “${esc(c.label)}”?</span>`}
+          <button type="button" class="btn btn-danger" data-cact="confirm-del" data-cat="${esc(c.id)}">Excluir categoria</button>
+          <button type="button" class="btn btn-ghost" data-cact="cancel-del">Cancelar</button>
+        </div>` : ''}
+      </li>`;
+    }).join('');
+  }
+  $('#manageCatsBtn').addEventListener('click', openCats);
+  f('catList').addEventListener('change', async e => {
+    const inp = e.target.closest('input[data-cat]'); if (!inp) return;
+    const id = inp.dataset.cat, cur = SECS.find(c => c.id === id); if (!cur) return;
+    const label = inp.value.trim();
+    if (!label) { inp.value = cur.label; return catError('O nome da categoria não pode ficar vazio.'); }
+    if (label === cur.label) return;
+    if (SECS.some(c => c.id !== id && norm(c.label) === norm(label))) { inp.value = cur.label; return catError(`Já existe a categoria “${label}”.`); }
+    f('catError').hidden = true;
+    try { await ensureCats(); await docRef('categories/' + id).update({ label }); toast(`Categoria renomeada para “${label}”.`); }
+    catch (err) { inp.value = cur.label; writeFail(err); }
+  });
+  f('catList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input[data-cat]')) { e.preventDefault(); e.target.blur(); } });
+  f('catList').addEventListener('click', async e => {
+    const b = e.target.closest('[data-cact]'); if (!b) return;
+    const id = b.dataset.cat;
+    switch (b.dataset.cact) {
+      case 'up': case 'down': {
+        const arr = SECS.slice(), i = arr.findIndex(c => c.id === id), j = b.dataset.cact === 'up' ? i - 1 : i + 1;
+        if (i < 0 || j < 0 || j >= arr.length) return;
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+        try {
+          await ensureCats();
+          await Promise.all(arr.map((c, k) => c.order === k ? null : docRef('categories/' + c.id).update({ order: k })).filter(Boolean));
+        } catch (err) { writeFail(err); }
+        break;
+      }
+      case 'del': f('catError').hidden = true; state.catDeleting = id; paintCats(true); break;
+      case 'cancel-del': state.catDeleting = null; paintCats(true); break;
+      case 'confirm-del': {
+        const target = f('c-move') ? f('c-move').value : null;
+        const moving = state.shop.filter(i => secOf(i) === id);
+        const label = secLabel(id);
+        b.disabled = true;
+        try {
+          await ensureCats();
+          if (moving.length && target) await Promise.all(moving.map(i => docRef('shop/' + i.id).update({ section: target })));
+          await docRef('categories/' + id).delete();
+          state.catDeleting = null;
+          for (const m of ['build', 'market']) state.catFilter[m] = state.catFilter[m].filter(x => x !== id);
+          saveCatFilter();
+          toast(moving.length ? `“${label}” excluída. ${plural(moving.length, 'item movido', 'itens movidos')} para “${secLabel(target)}”.` : `“${label}” excluída.`);
+        } catch (err) { writeFail(err); b.disabled = false; }
+        render();
+        break;
+      }
+    }
+  });
+  f('catAdd').addEventListener('submit', async e => {
+    e.preventDefault();
+    const label = f('c-new').value.trim(); if (!label) return;
+    if (SECS.some(c => norm(c.label) === norm(label))) return catError(`Já existe a categoria “${label}”.`);
+    f('catError').hidden = true;
+    try {
+      await ensureCats();
+      const order = Math.max(-1, ...SECS.map(c => c.order)) + 1;
+      await state.db.collection('categories').doc().set({ label, order });
+      f('c-new').value = '';
+      toast(`Categoria “${label}” criada.`);
+    } catch (err) { writeFail(err); }
+  });
+
+  // ---------- Boot ----------
+  render();
+  let lastDay = todayISO();
+  setInterval(() => { const d = todayISO(); if (d !== lastDay) { lastDay = d; render(); } }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+  async function boot() {
+    if (!window.claude || !window.claude.use) { showStatus('Abra esta página no claude.ai para ver e registrar.'); return; }
+    const timer = setTimeout(() => showStatus('Os dados ainda não carregaram. Confira a conexão; a página continua tentando.'), 10000);
+    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+    if (!db) {
+      clearTimeout(timer); showStatus('Entre com sua conta do claude.ai para ver e registrar.');
+      state.loaded = { tasks: true, shop: true, rems: true, cats: true }; render(); return;
+    }
+    state.db = db; state.user = user;
+    if (user) {
+      try { state.me = await user.id(); } catch (e) {}
+      try { const w = await user.can('data.write'); state.canWrite = w !== false; } catch (e) {}
+    }
+    const fresh = new Set();
+    const listen = (coll, key) => db.collection(coll).onSnapshot(snap => {
+      state[key] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      state.loaded[key] = true;
+      if (!snap.metadata.fromCache) { fresh.add(key); if (fresh.size === 4) { clearTimeout(timer); showStatus(''); } }
+      if (!state.canWrite) showStatus('Você pode ver, mas não alterar. Peça acesso de edição a quem compartilhou.');
+      render();
+    }, () => { clearTimeout(timer); showStatus('Não consegui carregar os dados. Recarregue a página para tentar de novo.'); });
+    listen('tasks', 'tasks');
+    listen('shop', 'shop');
+    listen('reminders', 'rems');
+    listen('categories', 'cats');
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
