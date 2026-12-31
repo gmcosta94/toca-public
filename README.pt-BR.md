@@ -10,6 +10,8 @@ JavaScript puro num único arquivo HTML · roda como artefato do Claude, com ban
   <img src="docs/imagens/tarefas.png" alt="A tela de tarefas: duas para hoje, uma atrasada, e cartões com uma barra que mostra quanto do ciclo já passou" width="860">
 </p>
 
+**[Experimente no navegador](https://gmcosta94.github.io/toca-public/app/)**
+
 > Vitrine pública de um repositório privado. **A casa daqui é inventada**: tarefas, itens de compra, lembretes e pessoas foram criados para a demonstração.
 
 ## O problema
@@ -63,6 +65,8 @@ Quero a minha própria cópia do app Toca, vazia.
 O app abre zerado, e só você o vê. Para dividir com quem mora com você, compartilhe o artefato com a pessoa e dê a ela acesso de edição.
 
 ## Só experimentar
+
+[Abra a demonstração](https://gmcosta94.github.io/toca-public/app/): não precisa instalar nada nem ter conta. Ou rode no seu computador:
 
 ```bash
 python3 -m http.server 8000 --directory app

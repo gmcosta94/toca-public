@@ -10,6 +10,8 @@ Vanilla JavaScript in a single HTML file · runs as a Claude artifact, with a sh
   <img src="docs/imagens/tarefas.png" alt="The chores screen: two due today, one overdue, and cards with a bar showing how much of each cycle has passed" width="860">
 </p>
 
+**[Try it in the browser](https://gmcosta94.github.io/toca-public/app/)**
+
 > Public showcase of a private repository. **The home here is made up**: chores, shopping items, reminders and people were invented for the demo. The interface is in Portuguese, and *toca* means "burrow".
 
 ## The problem
@@ -63,6 +65,8 @@ I want my own empty copy of the Toca app.
 The app opens empty, and only you can see it. To share it with whoever lives with you, share the artifact with them and give them edit access.
 
 ## Just try it
+
+[Open the demo](https://gmcosta94.github.io/toca-public/app/): nothing to install, no account needed. Or run it on your computer:
 
 ```bash
 python3 -m http.server 8000 --directory app
